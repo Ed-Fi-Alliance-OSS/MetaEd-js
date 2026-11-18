@@ -134,7 +134,6 @@ The Ed-Fi Alliance uses MetaEd internally to produce core components such as JSO
 For a command example and the generated directory layout, see the [CLI build guide](cli.md#build).
 
 - **FR-BUILD-1**: `@edfi/metaed-console` SHALL run from Node.js and execute the MetaEd pipeline using the default plugin set.
-- **FR-BUILD-2**: The build CLI SHALL require the parsed license acceptance option (NFR-LIC-1).
 - **FR-BUILD-3**: The build CLI SHALL resolve relative `-c` / `--config` paths from the current working directory.
 - **FR-BUILD-4**: The build CLI SHALL accept `-x` / `--defaultPluginTechVersion` to override the configured default technology version for all plugins.
 - **FR-BUILD-5**: The default plugin technology version SHALL be `6.0.0` when not overridden by configuration or CLI argument.
@@ -232,7 +231,6 @@ Read extension destinations relative to `Ed-Fi-ODS-Implementation/Application/Ed
 #### Deploy requirements
 
 - **FR-DEPLOY-1**: `@edfi/metaed-odsapi-deploy-console` SHALL run from Node.js and execute deploy tasks from `@edfi/metaed-odsapi-deploy`.
-- **FR-DEPLOY-2**: The deploy CLI SHALL require the parsed license acceptance option (NFR-LIC-1).
 - **FR-DEPLOY-3**: With `-c` / `--config`, deploy SHALL skip the build and read existing artifacts. A relative `artifactDirectory` is resolved from the process working directory. Reusing a build config can therefore select a missing or older tree when the last input project is elsewhere (FR-BUILD-10). A shared absolute path selects the same artifacts for both commands.
 - **FR-DEPLOY-4**: In source-scan mode, the CLI SHALL discover projects using `-s` / `--source` and `-p` / `--projectNames`, build, then deploy to `-t` / `--target`. The CLI does not enforce `-t`.
   - The build writes to `MetaEdOutput` under the last resolved project (FR-BUILD-10).
@@ -283,7 +281,6 @@ Read extension destinations relative to `Ed-Fi-ODS-Implementation/Application/Ed
 
 ### Licensing
 
-- **NFR-LIC-1**: The build and deploy CLIs SHALL require the license acceptance option. Callers can supply `-a` / `--accept-license` on the command line or set `"accept-license": true` at the top level of the JSON configuration.
 - **NFR-LIC-2**: Packages SHALL be licensed as Apache-2.0 as declared in package metadata and repository license files.
 
 ### Reliability
