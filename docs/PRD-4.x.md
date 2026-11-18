@@ -79,7 +79,7 @@ The Ed-Fi Alliance uses MetaEd internally to produce core components such as JSO
 
 **When** I maintain a CI pipeline for data model changes, **I want** to run MetaEd headlessly via Node.js, **so that** I can validate and produce artifacts on every commit without a graphical environment.
 
-**Acceptance.** A CI job can invoke the build with `-a -c <config>`, collect artifacts on exit `0`, and fail the job on exit `1`.
+**Acceptance.** A CI job can invoke the build with `-c <config>`, collect artifacts on exit `0`, and fail the job on exit `1`.
 
 #### JTBD 1.5. Understand the API shape of a data model
 

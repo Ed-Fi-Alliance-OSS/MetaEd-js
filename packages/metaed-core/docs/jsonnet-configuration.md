@@ -43,7 +43,6 @@ To run the example with the repository's installed dependencies, save the follow
 
 ```json
 {
-  "accept-license": true,
   "metaEdConfiguration": {
     "artifactDirectory": "/tmp/metaed-example/MetaEdOutput",
     "projects": [

@@ -8,7 +8,7 @@ From the repository root, open the `build` directory and run the wrapper with a 
 
 ```bash
 cd build
-node index.js -a -c sample-config.json
+node index.js -c sample-config.json
 ```
 
-Use `-a` or `--accept-license` to accept the license. You can also set `"accept-license": true` at the top level of the JSON file. Run `node index.js --help` from `build` to see the installed version's options. [Build CLI options](../packages/metaed-console/README.md#input-configuration)
+Run `node index.js --help` from `build` to see the installed version's options. [Build CLI options](../packages/metaed-console/README.md#input-configuration)

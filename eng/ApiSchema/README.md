@@ -42,7 +42,7 @@ of truth for all downstream packaging steps.
 - `Set-Location ./packages/metaed-console`, and the shell stays there afterward
 - `CopyPluginConfigurationFiles`, which copies `packages/metaed-plugin-edfi-api-schema/test/integration/edfiApiSchema.config.json`
   into the first path in the config's `projectPaths` (the core project), overwriting any existing copy
-- `node ./dist/index.js -a -c <config>`
+- `node ./dist/index.js -c <config>`
 
 The script changes directory before it reads the config, so pass an absolute `-SchemaPackagingConfigFile`
 path. Relative `projectPaths` in that file resolve from `packages/metaed-console`.
