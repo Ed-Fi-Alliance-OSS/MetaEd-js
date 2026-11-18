@@ -1,13 +1,14 @@
-# MetaEd Product Requirements Document — Version 4.9.0
+# MetaEd Product Requirements Document — Version 4.10
 
 - Owner: Stephen Fuqua
+- Version: 4.10
 - Release baseline: [MetaEd-js v4.9.0](https://github.com/Ed-Fi-Alliance-OSS/MetaEd-js/tree/v4.9.0)
 - Status: completed
 - Repository: Ed-Fi-Alliance-OSS/MetaEd-js
 - Platform and runtime: Node.js (CommonJS)
 
 > [!TIP]
-> This snapshot describes the generator, command-line tools, and release workflows shipped with MetaEd 4.9.0.
+> This PRD describes the generator, command-line tools, and release workflows planned for MetaEd 4.10, building on the MetaEd 4.9.0 release baseline.
 >
 > It does _not cover_ the MetaEd DSL syntax and semantics, the MetaEd IDE Visual Studio Code extension (maintained in a separate repository), the Ed-Fi ODS/API runtime behavior, database execution semantics, or the Data Standard content itself.
 >
