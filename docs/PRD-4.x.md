@@ -3,7 +3,7 @@
 - Owner: Stephen Fuqua
 - Version: 4.10
 - Release baseline: [MetaEd-js v4.9.0](https://github.com/Ed-Fi-Alliance-OSS/MetaEd-js/tree/v4.9.0)
-- Status: completed
+- Status: proposed
 - Repository: Ed-Fi-Alliance-OSS/MetaEd-js
 - Platform and runtime: Node.js (CommonJS)
 
