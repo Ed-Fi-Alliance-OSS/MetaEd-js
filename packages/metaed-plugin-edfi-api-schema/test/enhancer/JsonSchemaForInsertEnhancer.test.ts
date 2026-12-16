@@ -5,6 +5,7 @@
 // See the LICENSE and NOTICES files in the project root for more information.
 
 import Ajv from 'ajv/dist/2020';
+import type { ErrorObject, ValidateFunction } from 'ajv';
 import addFormatsTo from 'ajv-formats';
 import {
   newMetaEdEnvironment,
@@ -24,6 +25,7 @@ import {
   AssociationBuilder,
   CommonExtensionBuilder,
   AssociationExtensionBuilder,
+  Namespace,
 } from '@edfi/metaed-core';
 import {
   domainEntityReferenceEnhancer,
@@ -47,6 +49,7 @@ import { enhance as subclassApiEntityMappingEnhancer } from '../../src/enhancer/
 import { enhance as propertyCollectingEnhancer } from '../../src/enhancer/PropertyCollectingEnhancer';
 import { enhance as subclassPropertyCollectingEnhancer } from '../../src/enhancer/SubclassPropertyCollectingEnhancer';
 import { enhance } from '../../src/enhancer/JsonSchemaForInsertEnhancer';
+import { SchemaProperty, SchemaRoot, newSchemaRoot } from '../../src/model/JsonSchema';
 import { enhance as commonExtensionOverrideResolverEnhancer } from '../../src/enhancer/CommonExtensionOverrideResolverEnhancer';
 
 const ajv = new Ajv({ allErrors: true });
@@ -3772,5 +3775,654 @@ describe('when extension override property has collection modifier', () => {
         "type": "object",
       }
     `);
+  });
+});
+
+/**
+ * Adds an extension schema's `_ext` property to a core resource schema, as DMS does for a single extension project.
+ * Common extension override properties are not composed, so these tests check overrides only by snapshot.
+ * Does not mutate either input.
+ */
+function composeCoreWithExtensionSchema(coreSchema: SchemaRoot, extensionSchema: SchemaRoot): SchemaRoot {
+  const extensionProperty: SchemaProperty | undefined = extensionSchema.properties._ext;
+  return {
+    ...coreSchema,
+    properties: {
+      ...coreSchema.properties,
+      ...(extensionProperty == null ? {} : { _ext: extensionProperty }),
+    },
+  };
+}
+
+/**
+ * Reduces Ajv errors to the fields that identify what failed and where.
+ */
+function summarizeErrors(
+  errors: ErrorObject[] | null | undefined,
+): Pick<ErrorObject, 'instancePath' | 'keyword' | 'params'>[] {
+  return (errors ?? []).map(({ instancePath, keyword, params }) => ({ instancePath, keyword, params }));
+}
+
+describe('when domain entity extension adds required and optional properties directly', () => {
+  const metaEd: MetaEdEnvironment = newMetaEdEnvironment();
+  let coreNamespace: Namespace = newNamespace();
+  let extensionNamespace: Namespace = newNamespace();
+  let coreSchema: SchemaRoot = newSchemaRoot();
+  let extensionSchema: SchemaRoot = newSchemaRoot();
+  let composedValidate: ValidateFunction;
+
+  const validCore = { testEntityId: 1 };
+  const requiredAdditions = {
+    requiredFlag: false,
+    requiredNames: [{ requiredName: 'name' }],
+    extensionCommon: { requiredText: 'text' },
+  };
+
+  beforeAll(() => {
+    MetaEdTextBuilder.build()
+      .withBeginNamespace('EdFi')
+      .withStartCommon('TestCommon')
+      .withDocumentation('doc')
+      .withStringProperty('CoreText', 'doc', true, false, '50')
+      .withEndCommon()
+
+      .withStartDomainEntity('TestEntity')
+      .withDocumentation('doc')
+      .withIntegerIdentity('TestEntityId', 'doc')
+      .withCommonProperty('TestCommon', 'doc', false, false)
+      .withEndDomainEntity()
+      .withEndNamespace()
+
+      .withBeginNamespace('Extension', 'Extension')
+      .withStartCommon('ExtensionCommon')
+      .withDocumentation('doc')
+      .withStringProperty('RequiredText', 'doc', true, false, '50')
+      .withStringProperty('OptionalText', 'doc', false, false, '50')
+      .withEndCommon()
+
+      .withStartDomainEntityExtension('EdFi.TestEntity')
+      .withBooleanProperty('RequiredFlag', 'doc', true, false)
+      .withIntegerProperty('OptionalCount', 'doc', false, false)
+      .withStringProperty('RequiredName', 'doc', true, true, '100')
+      .withCommonProperty('ExtensionCommon', 'doc', true, false)
+      .withCommonExtensionOverrideProperty('EdFi.TestCommon', 'doc', false, false)
+      .withEndDomainEntityExtension()
+
+      .withStartCommonExtension('EdFi.TestCommon')
+      .withStringProperty('ExtensionText', 'doc', true, false, '50')
+      .withEndCommonExtension()
+      .withEndNamespace()
+
+      .sendToListener(new NamespaceBuilder(metaEd, []))
+      .sendToListener(new DomainEntityBuilder(metaEd, []))
+      .sendToListener(new DomainEntityExtensionBuilder(metaEd, []))
+      .sendToListener(new CommonBuilder(metaEd, []))
+      .sendToListener(new CommonExtensionBuilder(metaEd, []));
+
+    coreNamespace = metaEd.namespace.get('EdFi') ?? newNamespace();
+    extensionNamespace = metaEd.namespace.get('Extension') ?? newNamespace();
+    extensionNamespace.dependencies.push(coreNamespace);
+
+    domainEntityReferenceEnhancer(metaEd);
+    commonReferenceEnhancer(metaEd);
+    domainEntityExtensionBaseClassEnhancer(metaEd);
+    entityPropertyApiSchemaDataSetupEnhancer(metaEd);
+    entityApiSchemaDataSetupEnhancer(metaEd);
+    commonExtensionOverrideResolverEnhancer(metaEd);
+    referenceComponentEnhancer(metaEd);
+    apiPropertyMappingEnhancer(metaEd);
+    propertyCollectingEnhancer(metaEd);
+    apiEntityMappingEnhancer(metaEd);
+    enhance(metaEd);
+
+    const coreEntity = coreNamespace.entity.domainEntity.get('TestEntity');
+    const extensionEntity = extensionNamespace.entity.domainEntityExtension.get('TestEntity');
+    coreSchema = (coreEntity?.data.edfiApiSchema as EntityApiSchemaData).jsonSchemaForInsert;
+    extensionSchema = (extensionEntity?.data.edfiApiSchema as EntityApiSchemaData).jsonSchemaForInsert;
+    composedValidate = ajv.compile(composeCoreWithExtensionSchema(coreSchema, extensionSchema));
+  });
+
+  it('should list required additions on the extension project object, not the root', () => {
+    expect(extensionSchema).toMatchInlineSnapshot(`
+      Object {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "",
+        "properties": Object {
+          "_ext": Object {
+            "additionalProperties": true,
+            "description": "optional extension collection",
+            "properties": Object {
+              "extension": Object {
+                "additionalProperties": true,
+                "description": "extension extension properties collection",
+                "properties": Object {
+                  "extensionCommon": Object {
+                    "additionalProperties": false,
+                    "properties": Object {
+                      "optionalText": Object {
+                        "description": "doc",
+                        "maxLength": 50,
+                        "type": "string",
+                      },
+                      "requiredText": Object {
+                        "description": "doc",
+                        "maxLength": 50,
+                        "pattern": "^(?!\\\\s*$).+",
+                        "type": "string",
+                      },
+                    },
+                    "required": Array [
+                      "requiredText",
+                    ],
+                    "type": "object",
+                  },
+                  "optionalCount": Object {
+                    "description": "doc",
+                    "format": "int32",
+                    "type": "integer",
+                  },
+                  "requiredFlag": Object {
+                    "description": "doc",
+                    "type": "boolean",
+                  },
+                  "requiredNames": Object {
+                    "items": Object {
+                      "additionalProperties": false,
+                      "properties": Object {
+                        "requiredName": Object {
+                          "description": "doc",
+                          "maxLength": 100,
+                          "type": "string",
+                        },
+                      },
+                      "required": Array [
+                        "requiredName",
+                      ],
+                      "type": "object",
+                    },
+                    "minItems": 1,
+                    "type": "array",
+                    "uniqueItems": false,
+                  },
+                },
+                "required": Array [
+                  "requiredFlag",
+                  "requiredNames",
+                  "extensionCommon",
+                ],
+                "type": "object",
+              },
+            },
+            "type": "object",
+          },
+          "testCommon": Object {
+            "additionalProperties": false,
+            "properties": Object {
+              "_ext": Object {
+                "additionalProperties": false,
+                "description": "Extension properties",
+                "properties": Object {
+                  "extension": Object {
+                    "additionalProperties": false,
+                    "description": "extension extension properties",
+                    "properties": Object {
+                      "extensionText": Object {
+                        "description": "doc",
+                        "maxLength": 50,
+                        "pattern": "^(?!\\\\s*$).+",
+                        "type": "string",
+                      },
+                    },
+                    "required": Array [
+                      "extensionText",
+                    ],
+                    "type": "object",
+                  },
+                },
+                "type": "object",
+              },
+            },
+            "type": "object",
+          },
+        },
+        "title": "Extension.TestEntity",
+        "type": "object",
+      }
+    `);
+    expect(() => ajv.compile(extensionSchema)).not.toThrow();
+  });
+
+  it('should accept a core document with no _ext', () => {
+    expect(composedValidate(validCore)).toBe(true);
+  });
+
+  it('should accept an empty _ext', () => {
+    expect(composedValidate({ ...validCore, _ext: {} })).toBe(true);
+  });
+
+  it('should reject an extension project object missing a required boolean', () => {
+    const withoutFlag = {
+      requiredNames: requiredAdditions.requiredNames,
+      extensionCommon: requiredAdditions.extensionCommon,
+    };
+    const valid = composedValidate({ ...validCore, _ext: { extension: withoutFlag } });
+    expect({ valid, errors: summarizeErrors(composedValidate.errors) }).toMatchInlineSnapshot(`
+      Object {
+        "errors": Array [
+          Object {
+            "instancePath": "/_ext/extension",
+            "keyword": "required",
+            "params": Object {
+              "missingProperty": "requiredFlag",
+            },
+          },
+        ],
+        "valid": false,
+      }
+    `);
+  });
+
+  it('should reject an empty extension project object with an error per required addition', () => {
+    const valid = composedValidate({ ...validCore, _ext: { extension: {} } });
+    expect({ valid, errors: summarizeErrors(composedValidate.errors) }).toMatchInlineSnapshot(`
+      Object {
+        "errors": Array [
+          Object {
+            "instancePath": "/_ext/extension",
+            "keyword": "required",
+            "params": Object {
+              "missingProperty": "requiredFlag",
+            },
+          },
+          Object {
+            "instancePath": "/_ext/extension",
+            "keyword": "required",
+            "params": Object {
+              "missingProperty": "requiredNames",
+            },
+          },
+          Object {
+            "instancePath": "/_ext/extension",
+            "keyword": "required",
+            "params": Object {
+              "missingProperty": "extensionCommon",
+            },
+          },
+        ],
+        "valid": false,
+      }
+    `);
+  });
+
+  it('should accept all required additions with a false boolean and the optional integer omitted', () => {
+    expect(composedValidate({ ...validCore, _ext: { extension: requiredAdditions } })).toBe(true);
+  });
+});
+
+describe('when association extension adds required and optional properties directly', () => {
+  const metaEd: MetaEdEnvironment = newMetaEdEnvironment();
+  let coreNamespace: Namespace = newNamespace();
+  let extensionNamespace: Namespace = newNamespace();
+  let coreSchema: SchemaRoot = newSchemaRoot();
+  let extensionSchema: SchemaRoot = newSchemaRoot();
+  let composedValidate: ValidateFunction;
+
+  const validCore = { entity1Reference: { entity1Id: 1 }, entity2Reference: { entity2Id: 2 } };
+  const requiredAdditions = {
+    requiredFlag: false,
+    requiredNames: [{ requiredName: 'name' }],
+    extensionCommon: { requiredText: 'text' },
+  };
+
+  beforeAll(() => {
+    MetaEdTextBuilder.build()
+      .withBeginNamespace('EdFi')
+      .withStartCommon('TestCommon')
+      .withDocumentation('doc')
+      .withStringProperty('CoreText', 'doc', true, false, '50')
+      .withEndCommon()
+
+      .withStartDomainEntity('Entity1')
+      .withDocumentation('doc')
+      .withIntegerIdentity('Entity1Id', 'doc')
+      .withEndDomainEntity()
+
+      .withStartDomainEntity('Entity2')
+      .withDocumentation('doc')
+      .withIntegerIdentity('Entity2Id', 'doc')
+      .withEndDomainEntity()
+
+      .withStartAssociation('TestAssociation')
+      .withDocumentation('doc')
+      .withAssociationDomainEntityProperty('Entity1', 'doc')
+      .withAssociationDomainEntityProperty('Entity2', 'doc')
+      .withCommonProperty('TestCommon', 'doc', false, false)
+      .withEndAssociation()
+      .withEndNamespace()
+
+      .withBeginNamespace('Extension', 'Extension')
+      .withStartCommon('ExtensionCommon')
+      .withDocumentation('doc')
+      .withStringProperty('RequiredText', 'doc', true, false, '50')
+      .withStringProperty('OptionalText', 'doc', false, false, '50')
+      .withEndCommon()
+
+      .withStartAssociationExtension('EdFi.TestAssociation')
+      .withBooleanProperty('RequiredFlag', 'doc', true, false)
+      .withIntegerProperty('OptionalCount', 'doc', false, false)
+      .withStringProperty('RequiredName', 'doc', true, true, '100')
+      .withCommonProperty('ExtensionCommon', 'doc', true, false)
+      .withCommonExtensionOverrideProperty('EdFi.TestCommon', 'doc', false, false)
+      .withEndAssociationExtension()
+
+      .withStartCommonExtension('EdFi.TestCommon')
+      .withStringProperty('ExtensionText', 'doc', true, false, '50')
+      .withEndCommonExtension()
+      .withEndNamespace()
+
+      .sendToListener(new NamespaceBuilder(metaEd, []))
+      .sendToListener(new DomainEntityBuilder(metaEd, []))
+      .sendToListener(new AssociationBuilder(metaEd, []))
+      .sendToListener(new AssociationExtensionBuilder(metaEd, []))
+      .sendToListener(new CommonBuilder(metaEd, []))
+      .sendToListener(new CommonExtensionBuilder(metaEd, []));
+
+    coreNamespace = metaEd.namespace.get('EdFi') ?? newNamespace();
+    extensionNamespace = metaEd.namespace.get('Extension') ?? newNamespace();
+    extensionNamespace.dependencies.push(coreNamespace);
+
+    associationReferenceEnhancer(metaEd);
+    domainEntityReferenceEnhancer(metaEd);
+    commonReferenceEnhancer(metaEd);
+    entityPropertyApiSchemaDataSetupEnhancer(metaEd);
+    entityApiSchemaDataSetupEnhancer(metaEd);
+    commonExtensionOverrideResolverEnhancer(metaEd);
+    referenceComponentEnhancer(metaEd);
+    apiPropertyMappingEnhancer(metaEd);
+    propertyCollectingEnhancer(metaEd);
+    apiEntityMappingEnhancer(metaEd);
+    enhance(metaEd);
+
+    const coreEntity = coreNamespace.entity.association.get('TestAssociation');
+    const extensionEntity = extensionNamespace.entity.associationExtension.get('TestAssociation');
+    coreSchema = (coreEntity?.data.edfiApiSchema as EntityApiSchemaData).jsonSchemaForInsert;
+    extensionSchema = (extensionEntity?.data.edfiApiSchema as EntityApiSchemaData).jsonSchemaForInsert;
+    composedValidate = ajv.compile(composeCoreWithExtensionSchema(coreSchema, extensionSchema));
+  });
+
+  it('should list required additions on the extension project object, not the root', () => {
+    expect(extensionSchema).toMatchInlineSnapshot(`
+      Object {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "",
+        "properties": Object {
+          "_ext": Object {
+            "additionalProperties": true,
+            "description": "optional extension collection",
+            "properties": Object {
+              "extension": Object {
+                "additionalProperties": true,
+                "description": "extension extension properties collection",
+                "properties": Object {
+                  "extensionCommon": Object {
+                    "additionalProperties": false,
+                    "properties": Object {
+                      "optionalText": Object {
+                        "description": "doc",
+                        "maxLength": 50,
+                        "type": "string",
+                      },
+                      "requiredText": Object {
+                        "description": "doc",
+                        "maxLength": 50,
+                        "pattern": "^(?!\\\\s*$).+",
+                        "type": "string",
+                      },
+                    },
+                    "required": Array [
+                      "requiredText",
+                    ],
+                    "type": "object",
+                  },
+                  "optionalCount": Object {
+                    "description": "doc",
+                    "format": "int32",
+                    "type": "integer",
+                  },
+                  "requiredFlag": Object {
+                    "description": "doc",
+                    "type": "boolean",
+                  },
+                  "requiredNames": Object {
+                    "items": Object {
+                      "additionalProperties": false,
+                      "properties": Object {
+                        "requiredName": Object {
+                          "description": "doc",
+                          "maxLength": 100,
+                          "type": "string",
+                        },
+                      },
+                      "required": Array [
+                        "requiredName",
+                      ],
+                      "type": "object",
+                    },
+                    "minItems": 1,
+                    "type": "array",
+                    "uniqueItems": false,
+                  },
+                },
+                "required": Array [
+                  "requiredFlag",
+                  "requiredNames",
+                  "extensionCommon",
+                ],
+                "type": "object",
+              },
+            },
+            "type": "object",
+          },
+          "testCommon": Object {
+            "additionalProperties": false,
+            "properties": Object {
+              "_ext": Object {
+                "additionalProperties": false,
+                "description": "Extension properties",
+                "properties": Object {
+                  "extension": Object {
+                    "additionalProperties": false,
+                    "description": "extension extension properties",
+                    "properties": Object {
+                      "extensionText": Object {
+                        "description": "doc",
+                        "maxLength": 50,
+                        "pattern": "^(?!\\\\s*$).+",
+                        "type": "string",
+                      },
+                    },
+                    "required": Array [
+                      "extensionText",
+                    ],
+                    "type": "object",
+                  },
+                },
+                "type": "object",
+              },
+            },
+            "type": "object",
+          },
+        },
+        "title": "Extension.TestAssociation",
+        "type": "object",
+      }
+    `);
+    expect(() => ajv.compile(extensionSchema)).not.toThrow();
+  });
+
+  it('should accept a core document with no _ext', () => {
+    expect(composedValidate(validCore)).toBe(true);
+  });
+
+  it('should accept an empty _ext', () => {
+    expect(composedValidate({ ...validCore, _ext: {} })).toBe(true);
+  });
+
+  it('should reject an extension project object missing a required boolean', () => {
+    const withoutFlag = {
+      requiredNames: requiredAdditions.requiredNames,
+      extensionCommon: requiredAdditions.extensionCommon,
+    };
+    const valid = composedValidate({ ...validCore, _ext: { extension: withoutFlag } });
+    expect({ valid, errors: summarizeErrors(composedValidate.errors) }).toMatchInlineSnapshot(`
+      Object {
+        "errors": Array [
+          Object {
+            "instancePath": "/_ext/extension",
+            "keyword": "required",
+            "params": Object {
+              "missingProperty": "requiredFlag",
+            },
+          },
+        ],
+        "valid": false,
+      }
+    `);
+  });
+
+  it('should reject an empty extension project object with an error per required addition', () => {
+    const valid = composedValidate({ ...validCore, _ext: { extension: {} } });
+    expect({ valid, errors: summarizeErrors(composedValidate.errors) }).toMatchInlineSnapshot(`
+      Object {
+        "errors": Array [
+          Object {
+            "instancePath": "/_ext/extension",
+            "keyword": "required",
+            "params": Object {
+              "missingProperty": "requiredFlag",
+            },
+          },
+          Object {
+            "instancePath": "/_ext/extension",
+            "keyword": "required",
+            "params": Object {
+              "missingProperty": "requiredNames",
+            },
+          },
+          Object {
+            "instancePath": "/_ext/extension",
+            "keyword": "required",
+            "params": Object {
+              "missingProperty": "extensionCommon",
+            },
+          },
+        ],
+        "valid": false,
+      }
+    `);
+  });
+
+  it('should accept all required additions with a false boolean and the optional integer omitted', () => {
+    expect(composedValidate({ ...validCore, _ext: { extension: requiredAdditions } })).toBe(true);
+  });
+});
+
+describe('when domain entity extension adds only optional properties', () => {
+  const metaEd: MetaEdEnvironment = newMetaEdEnvironment();
+  let extensionNamespace: Namespace = newNamespace();
+  let extensionSchema: SchemaRoot = newSchemaRoot();
+
+  beforeAll(() => {
+    MetaEdTextBuilder.build()
+      .withBeginNamespace('EdFi')
+      .withStartDomainEntity('TestEntity')
+      .withDocumentation('doc')
+      .withIntegerIdentity('TestEntityId', 'doc')
+      .withEndDomainEntity()
+      .withEndNamespace()
+
+      .withBeginNamespace('Extension', 'Extension')
+      .withStartDomainEntityExtension('EdFi.TestEntity')
+      .withBooleanProperty('OptionalFlag', 'doc', false, false)
+      .withStringProperty('OptionalName', 'doc', false, true, '100')
+      .withEndDomainEntityExtension()
+      .withEndNamespace()
+
+      .sendToListener(new NamespaceBuilder(metaEd, []))
+      .sendToListener(new DomainEntityBuilder(metaEd, []))
+      .sendToListener(new DomainEntityExtensionBuilder(metaEd, []));
+
+    const coreNamespace: Namespace = metaEd.namespace.get('EdFi') ?? newNamespace();
+    extensionNamespace = metaEd.namespace.get('Extension') ?? newNamespace();
+    extensionNamespace.dependencies.push(coreNamespace);
+
+    domainEntityReferenceEnhancer(metaEd);
+    commonReferenceEnhancer(metaEd);
+    domainEntityExtensionBaseClassEnhancer(metaEd);
+    entityPropertyApiSchemaDataSetupEnhancer(metaEd);
+    entityApiSchemaDataSetupEnhancer(metaEd);
+    commonExtensionOverrideResolverEnhancer(metaEd);
+    referenceComponentEnhancer(metaEd);
+    apiPropertyMappingEnhancer(metaEd);
+    propertyCollectingEnhancer(metaEd);
+    apiEntityMappingEnhancer(metaEd);
+    enhance(metaEd);
+
+    const extensionEntity = extensionNamespace.entity.domainEntityExtension.get('TestEntity');
+    extensionSchema = (extensionEntity?.data.edfiApiSchema as EntityApiSchemaData).jsonSchemaForInsert;
+  });
+
+  it('should not add required to the root, _ext, or the extension project object', () => {
+    expect(extensionSchema).toMatchInlineSnapshot(`
+      Object {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "",
+        "properties": Object {
+          "_ext": Object {
+            "additionalProperties": true,
+            "description": "optional extension collection",
+            "properties": Object {
+              "extension": Object {
+                "additionalProperties": true,
+                "description": "extension extension properties collection",
+                "properties": Object {
+                  "optionalFlag": Object {
+                    "description": "doc",
+                    "type": "boolean",
+                  },
+                  "optionalNames": Object {
+                    "items": Object {
+                      "additionalProperties": false,
+                      "properties": Object {
+                        "optionalName": Object {
+                          "description": "doc",
+                          "maxLength": 100,
+                          "type": "string",
+                        },
+                      },
+                      "required": Array [
+                        "optionalName",
+                      ],
+                      "type": "object",
+                    },
+                    "minItems": 0,
+                    "type": "array",
+                    "uniqueItems": false,
+                  },
+                },
+                "type": "object",
+              },
+            },
+            "type": "object",
+          },
+        },
+        "title": "Extension.TestEntity",
+        "type": "object",
+      }
+    `);
+    expect(() => ajv.compile(extensionSchema)).not.toThrow();
   });
 });

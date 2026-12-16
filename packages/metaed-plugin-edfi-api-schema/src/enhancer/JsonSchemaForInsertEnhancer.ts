@@ -521,9 +521,13 @@ function addRequired(isRequired: boolean, schemaObject: SchemaObject, schemaProp
 
 /**
  * Builds an API JSON document schema that corresponds to a given MetaEd entity.
+ *
+ * Each property and its required name go on the same owning object, because JSON Schema scopes required to its
+ * own object. For core entities the owner is the schema root. For Domain Entity and Association extensions the
+ * owner is the _ext.{project} object, which holds the properties the extension adds directly. Common extension
+ * override properties are the exception: they go on the schema root and are never marked required here.
  */
 function buildJsonSchema(entityForSchema: TopLevelEntity, schoolYearSchemas: SchoolYearSchemas): SchemaRoot {
-  let schemaProperties: SchemaProperties = {};
   const extensionSchemaProperties: SchemaProperties = {};
 
   const schemaRoot: SchemaRoot = {
@@ -531,23 +535,26 @@ function buildJsonSchema(entityForSchema: TopLevelEntity, schoolYearSchemas: Sch
     type: 'object',
     title: `${entityForSchema.namespace.projectName}.${entityForSchema.metaEdName}`,
     description: entityForSchema.documentation,
-    properties: schemaProperties,
+    properties: {},
     additionalProperties: false,
   };
 
+  // The object that holds each property and its required name: the root, or _ext.{project} for extensions
+  let propertyOwner: SchemaObject = schemaRoot;
+
   // DE/Association extension entity properties go under _ext
   if (isExtensionEntity(entityForSchema)) {
-    // New schemaProperties to go under _ext
-    schemaProperties = {};
     const extensionSchemaName = entityForSchema.namespace.projectName.toLocaleLowerCase() as string;
 
-    // New schemaProperties to go under extensionSchema (ex: tpdm)
-    extensionSchemaProperties[`${extensionSchemaName}`] = {
+    // The properties the extension adds directly go under its project object (ex: tpdm)
+    const extensionProjectSchema: SchemaObject = {
       description: `${extensionSchemaName} extension properties collection`,
       type: 'object',
-      properties: schemaProperties,
+      properties: {},
       additionalProperties: true,
     };
+    extensionSchemaProperties[`${extensionSchemaName}`] = extensionProjectSchema;
+    propertyOwner = extensionProjectSchema;
 
     // eslint-disable-next-line dot-notation
     schemaRoot.properties[`_ext`] = {
@@ -575,8 +582,8 @@ function buildJsonSchema(entityForSchema: TopLevelEntity, schoolYearSchemas: Sch
       schemaRoot.properties[schemaObjectBaseName] = schemaProperty;
       // Extension overrides are not marked required at root level — the base entity schema handles that
     } else {
-      schemaProperties[schemaObjectBaseName] = schemaProperty;
-      addRequired(isSchemaPropertyRequired(property, propertyModifier), schemaRoot, schemaObjectBaseName);
+      propertyOwner.properties[schemaObjectBaseName] = schemaProperty;
+      addRequired(isSchemaPropertyRequired(property, propertyModifier), propertyOwner, schemaObjectBaseName);
     }
   });
 

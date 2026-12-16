@@ -3685,6 +3685,11 @@
                       "type": "object"
                     }
                   },
+                  "required": [
+                    "isSportsFan",
+                    "favoriteBookTitles",
+                    "teacherConference"
+                  ],
                   "type": "object"
                 }
               },
@@ -3768,11 +3773,6 @@
               "uniqueItems": false
             }
           },
-          "required": [
-            "isSportsFan",
-            "favoriteBookTitles",
-            "teacherConference"
-          ],
           "title": "Sample.Contact",
           "type": "object"
         },
@@ -8613,16 +8613,16 @@
                       "type": "object"
                     }
                   },
+                  "required": [
+                    "bedtimeReader",
+                    "favoriteBookTitles"
+                  ],
                   "type": "object"
                 }
               },
               "type": "object"
             }
           },
-          "required": [
-            "bedtimeReader",
-            "favoriteBookTitles"
-          ],
           "title": "Sample.StudentContactAssociation",
           "type": "object"
         },
