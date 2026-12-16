@@ -521,6 +521,10 @@ function addRequired(isRequired: boolean, schemaObject: SchemaObject, schemaProp
 
 /**
  * Builds an API JSON document schema that corresponds to a given MetaEd entity.
+ *
+ * Required names live on the object that holds the property. For core entities that is the schema root.
+ * For Domain Entity and Association extensions the properties are under _ext.{project}, so the required
+ * names are placed on that _ext.{project} object, because JSON Schema scopes required to its own object.
  */
 function buildJsonSchema(entityForSchema: TopLevelEntity, schoolYearSchemas: SchoolYearSchemas): SchemaRoot {
   let schemaProperties: SchemaProperties = {};
@@ -535,6 +539,9 @@ function buildJsonSchema(entityForSchema: TopLevelEntity, schoolYearSchemas: Sch
     additionalProperties: false,
   };
 
+  // Required names go on the same object that holds schemaProperties: the root, or _ext.{project} for extensions
+  let requiredOwner: SchemaObject = schemaRoot;
+
   // DE/Association extension entity properties go under _ext
   if (isExtensionEntity(entityForSchema)) {
     // New schemaProperties to go under _ext
@@ -542,12 +549,14 @@ function buildJsonSchema(entityForSchema: TopLevelEntity, schoolYearSchemas: Sch
     const extensionSchemaName = entityForSchema.namespace.projectName.toLocaleLowerCase() as string;
 
     // New schemaProperties to go under extensionSchema (ex: tpdm)
-    extensionSchemaProperties[`${extensionSchemaName}`] = {
+    const extensionProjectSchema: SchemaObject = {
       description: `${extensionSchemaName} extension properties collection`,
       type: 'object',
       properties: schemaProperties,
       additionalProperties: true,
     };
+    extensionSchemaProperties[`${extensionSchemaName}`] = extensionProjectSchema;
+    requiredOwner = extensionProjectSchema;
 
     // eslint-disable-next-line dot-notation
     schemaRoot.properties[`_ext`] = {
@@ -576,7 +585,7 @@ function buildJsonSchema(entityForSchema: TopLevelEntity, schoolYearSchemas: Sch
       // Extension overrides are not marked required at root level — the base entity schema handles that
     } else {
       schemaProperties[schemaObjectBaseName] = schemaProperty;
-      addRequired(isSchemaPropertyRequired(property, propertyModifier), schemaRoot, schemaObjectBaseName);
+      addRequired(isSchemaPropertyRequired(property, propertyModifier), requiredOwner, schemaObjectBaseName);
     }
   });
 
