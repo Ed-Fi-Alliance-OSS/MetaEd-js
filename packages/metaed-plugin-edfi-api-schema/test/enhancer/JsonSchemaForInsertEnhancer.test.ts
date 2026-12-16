@@ -3779,7 +3779,8 @@ describe('when extension override property has collection modifier', () => {
 });
 
 /**
- * Mirrors how DMS merges an extension's jsonSchemaForInsert.properties (here, `_ext`) into the core resource schema.
+ * Adds an extension schema's `_ext` property to a core resource schema, as DMS does for a single extension project.
+ * Common extension override properties are not composed, so these tests check overrides only by snapshot.
  * Does not mutate either input.
  */
 function composeCoreWithExtensionSchema(coreSchema: SchemaRoot, extensionSchema: SchemaRoot): SchemaRoot {
