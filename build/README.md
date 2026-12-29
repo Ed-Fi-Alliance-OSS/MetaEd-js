@@ -11,4 +11,4 @@ cd build
 node index.js -a -c sample-config.json
 ```
 
-Use `-a` or `--accept-license` to accept the license. You can also set `"accept-license": true` at the top level of the JSON file. Run `node index.js --help` from `build` to see the installed version's options. [Build CLI options](../packages/metaed-console/README.md#input-configuration)
+The `-a` flag is required by `@edfi/metaed-console` 4.9.0 and earlier, and newer versions ignore it. Run `node index.js --help` from `build` to see the installed version's options. [Build CLI options](../packages/metaed-console/README.md#input-configuration)

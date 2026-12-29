@@ -15,7 +15,7 @@ npx ts-node --transpile-only packages/metaed-console/src/index.ts -c metaed.conf
 > npx ts-node --transpile-only packages/metaed-console/src/index.ts -c metaed.conf.json
 > ```
 
-The examples below accept the license in the JSON file. You can also pass `-a` or `--accept-license` on the command line. Both CLIs require the parsed option. To override the target technology version, pass `-x` with a version such as `6.0.0`. The [build-console README](../packages/metaed-console/README.md#input-configuration) lists the build options.
+The former `-a` / `--accept-license` option is no longer required and is ignored if passed, so existing scripts keep working. To override the target technology version, pass `-x` with a version such as `6.0.0`. The [build-console README](../packages/metaed-console/README.md#input-configuration) lists the build options.
 
 ### Build Output
 
@@ -73,7 +73,6 @@ Save this example as `metaed.conf.json` for the commands above. It builds the in
 
 ```json
 {
-  "accept-license": true,
   "metaEdConfiguration": {
     "artifactDirectory": "/work/metaed/MetaEdOutput",
     "deployDirectory": "/work/ed-fi",
@@ -101,7 +100,6 @@ Save this configuration as `metaed-sample.json`, adjusting the two absolute path
 
 ```json
 {
-  "accept-license": true,
   "metaEdConfiguration": {
     "artifactDirectory": "/work/metaed/sample/MetaEdOutput",
     "deployDirectory": "/work/ed-fi",

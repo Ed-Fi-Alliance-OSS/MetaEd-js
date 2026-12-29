@@ -13,7 +13,6 @@ CLI arguments via `yargs`:
 - `--defaultPluginTechVersion / -x` — Default plugin technology version. Defaults to `6.0.0` in source-scan mode, which selects the 6.x deploy layout
 - `--core` — Deploy core artifacts
 - `--suppressDelete` — Skip removal of existing unversioned extension `Artifacts` directories
-- `--accept-license / -a` — License acceptance, also accepted as top-level `"accept-license": true` in the JSON config
 - `--suppressPrereleaseVersion` — In source-scan mode, defaults to `true`. At ODS/API targets `>=7.1.0`, formats a valid Data Standard version as `major.minor.0` in generated XSD namespaces, schema annotations, and the Data Standard segment of deploy paths. API Schema retains the supplied `projectVersion` and extension `compatibleDsRange`. Config-based deploy uses only the configuration setting and keeps the supplied version when the setting is omitted.
 - `--additionalMssqlScriptsDirectory` — Extra SQL Server scripts directory
 - `--additionalPostgresScriptsDirectory` — Extra PostgreSQL scripts directory
@@ -73,7 +72,5 @@ Source-scan project discovery (implemented by `ProjectLoader` in `metaed-core`):
 
 Other notes:
 
-- The license acceptance option is required by yargs, but its value is not validated and
-  acceptance is not persisted.
 - When a deploy task fails, the task logs its failure message with `Logger.error`. The
   console sets a non-zero exit code and does not print the message again (METAED-1678).

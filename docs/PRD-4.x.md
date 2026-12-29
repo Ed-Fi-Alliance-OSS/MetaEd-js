@@ -1,13 +1,14 @@
-# MetaEd Product Requirements Document — Version 4.9.0
+# MetaEd Product Requirements Document — Version 4.10
 
 - Owner: Stephen Fuqua
+- Version: 4.10
 - Release baseline: [MetaEd-js v4.9.0](https://github.com/Ed-Fi-Alliance-OSS/MetaEd-js/tree/v4.9.0)
-- Status: completed
+- Status: proposed
 - Repository: Ed-Fi-Alliance-OSS/MetaEd-js
 - Platform and runtime: Node.js (CommonJS)
 
 > [!TIP]
-> This snapshot describes the generator, command-line tools, and release workflows shipped with MetaEd 4.9.0.
+> This PRD describes the generator, command-line tools, and release workflows planned for MetaEd 4.10, building on the MetaEd 4.9.0 release baseline.
 >
 > It does _not cover_ the MetaEd DSL syntax and semantics, the MetaEd IDE Visual Studio Code extension (maintained in a separate repository), the Ed-Fi ODS/API runtime behavior, database execution semantics, or the Data Standard content itself.
 >
@@ -78,7 +79,7 @@ The Ed-Fi Alliance uses MetaEd internally to produce core components such as JSO
 
 **When** I maintain a CI pipeline for data model changes, **I want** to run MetaEd headlessly via Node.js, **so that** I can validate and produce artifacts on every commit without a graphical environment.
 
-**Acceptance.** A CI job can invoke the build with `-a -c <config>`, collect artifacts on exit `0`, and fail the job on exit `1`.
+**Acceptance.** A CI job can invoke the build with `-c <config>`, collect artifacts on exit `0`, and fail the job on exit `1`.
 
 #### JTBD 1.5. Understand the API shape of a data model
 
@@ -133,7 +134,6 @@ The Ed-Fi Alliance uses MetaEd internally to produce core components such as JSO
 For a command example and the generated directory layout, see the [CLI build guide](cli.md#build).
 
 - **FR-BUILD-1**: `@edfi/metaed-console` SHALL run from Node.js and execute the MetaEd pipeline using the default plugin set.
-- **FR-BUILD-2**: The build CLI SHALL require the parsed license acceptance option (NFR-LIC-1).
 - **FR-BUILD-3**: The build CLI SHALL resolve relative `-c` / `--config` paths from the current working directory.
 - **FR-BUILD-4**: The build CLI SHALL accept `-x` / `--defaultPluginTechVersion` to override the configured default technology version for all plugins.
 - **FR-BUILD-5**: The default plugin technology version SHALL be `6.0.0` when not overridden by configuration or CLI argument.
@@ -231,7 +231,6 @@ Read extension destinations relative to `Ed-Fi-ODS-Implementation/Application/Ed
 #### Deploy requirements
 
 - **FR-DEPLOY-1**: `@edfi/metaed-odsapi-deploy-console` SHALL run from Node.js and execute deploy tasks from `@edfi/metaed-odsapi-deploy`.
-- **FR-DEPLOY-2**: The deploy CLI SHALL require the parsed license acceptance option (NFR-LIC-1).
 - **FR-DEPLOY-3**: With `-c` / `--config`, deploy SHALL skip the build and read existing artifacts. A relative `artifactDirectory` is resolved from the process working directory. Reusing a build config can therefore select a missing or older tree when the last input project is elsewhere (FR-BUILD-10). A shared absolute path selects the same artifacts for both commands.
 - **FR-DEPLOY-4**: In source-scan mode, the CLI SHALL discover projects using `-s` / `--source` and `-p` / `--projectNames`, build, then deploy to `-t` / `--target`. The CLI does not enforce `-t`.
   - The build writes to `MetaEdOutput` under the last resolved project (FR-BUILD-10).
@@ -282,7 +281,6 @@ Read extension destinations relative to `Ed-Fi-ODS-Implementation/Application/Ed
 
 ### Licensing
 
-- **NFR-LIC-1**: The build and deploy CLIs SHALL require the license acceptance option. Callers can supply `-a` / `--accept-license` on the command line or set `"accept-license": true` at the top level of the JSON configuration.
 - **NFR-LIC-2**: Packages SHALL be licensed as Apache-2.0 as declared in package metadata and repository license files.
 
 ### Reliability
